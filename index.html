@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+  <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Letter by letter</title>
@@ -13,11 +13,11 @@
         font-size: 1px;
         margin: 0;
         line-height: .25;
-        letter-spacing: .5px;
+        letter-spacing: .25px;
         white-space: pre;
         user-select: none;
         transform-origin: top center;
-        transform: scale(.5);
+        transform: scale(.25);
         -webkit-user-select: none; /*IOS inclusion😢*/
       }
       #stage{
@@ -28,10 +28,15 @@
         display: flex;
         justify-content: center;
       }
+      select,input[type="url"],input[type="file"],button,#status{
+        padding: 8px 12px;
+        font-family: 'Comic Sans MS','cursive';
+      }
+      .hidden{display: none;}
     </style>
 </head>
 <body>
-    <form id="mosaic">
+    <form id="mosaic" class="shi">
         <select id="source" aria-label="Type of input">
         <option value="file" selected>Image file</option>
         <option value="url"> Image address</option>
@@ -169,7 +174,7 @@ function letteringArt(img, targCol) {
   const widthy = img.naturalWidth || 1;
   const heighty = img.naturalHeight || 1;
   const square = widthy===heighty;
-  const value = square ? .9 : portration ? 1 : 1.5;
+  const value = square ? 1.5 : portration ? 1 : 2.25; //if square, 1, if not, either 1 or 2, portait or landscape respectively. checks so sufficient height
   const rows = Math.max(1, Math.round(targCol * aspect * value));
 
   const off = document.createElement("canvas");
