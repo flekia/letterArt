@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Letter by letter</title>
+    <style>
+      html,body{
+        margin: 0;
+        overflow-y: hidden;
+      }
+      #outingpjut{
+        font-size: 1px;
+        margin: 0;
+        line-height: .25;
+        letter-spacing: .5px;
+        white-space: pre;
+        user-select: none;
+        transform-origin: top center;
+        transform: scale(.5);
+        -webkit-user-select: none; /*IOS inclusion😢*/
+      }
+      #stage{
+        width: 100%;
+        max-width: 100vw;
+        min-height: 70vh;
+        overflow: hidden;
+        display: flex;
+        justify-content: center;
+      }
+    </style>
+</head>
+<body>
+    <form id="mosaic">
+        <select id="source" aria-label="Type of input">
+        <option value="file" selected>Image file</option>
+        <option value="url"> Image address</option>
+        </select>
+        <input type="file" accept="image/*" id="file">
+        <input type="url" id="url" placeholder="Here for image addresses instead" class="hidden" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button type="submit">Done</button>
+        <span id="status"></span>
+    </form>
+    <div id="stage">
+        <pre id="outingpjut"></pre>
+    </div>
+    <script>
+        /*
+        """ yes this was from python initially
+for rgb testing
+    "W": (255, 255, 255),
+    "Y": (255, 213, 0),
+    "R": (183, 18, 52),
+    "O": (255, 88, 0),
+    "B": (0, 70, 173),
+    "BL": (20,20,20), #black, not bl from THAT
+    "DG": (70,70,70),
+    "G": (0,155,72),
+    "LB": (90,170,240),
+    "P": (255,130,170),
+    "PE": (255,185,130), #peach
+    "LG": (180,180,180),
+    "AP": (251,206,177), #apricot
+    "BR": (137,81,41), #brown
+    "MN": (25,35,75), #sea color
+    "SK": (115,130,155), #sky
+    "GO": (245,150,35), #afternoon
+    "TE": (185,95,65), #brick clay
+    "LA": (155,125,195), #lavender
+    "TE": (40,155,155), #teal
+    "LGR": (144,238,144), #light green
+    "DGR": (0,100,0), #dark green
+"""
+*/
+const pale = [
+    [255,255,255],
+    [255,213,0],
+    [183,18,52],
+    [255,88,9],
+    [0,70,173],
+    [20,20,20],
+    [70,70,70],
+    [0,155,72],
+    [90,170,240],
+    [255,130,170],
+    [255,185,130],
+    [180,180,180],
+    [251,206,177],
+    [137,81,41],
+    [25,35,75],
+    [115,130,155],
+    [245,150,35],
+    [185,95,65],
+    [155,125,195],
+    [40,155,155],
+    [144,238,144],
+    [0,100,0]
+]
+const firstInputToMakeTheLetterArt = document.getElementById("mosaic");
+const fileOrUrl = document.getElementById("source");
+const fileInput = document.getElementById("file");
+const urlInput = document.getElementById("url");
+const checker = document.getElementById("status");
+const artshit = document.getElementById("outingpjut");
+const kiseki = document.getElementById("stage");
+//how big the "canvas" should be for the art
+let cols = 512;
+
+//as stated, capital lettering only
+const lettering = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function resetter() { //so user does not have to select all, delete etc.
+  fileInput.value = "";
+  urlInput.value = "";
+  checker.textContent = "";
+}
+
+function checkIfUserWantsItViaUrlOrFile() {
+  const isUrl = fileOrUrl.value === "url";
+  urlInput.classList.toggle("hidden", !isUrl);
+  fileInput.classList.toggle("hidden", isUrl);
+  resetter();
+}
+
+fileOrUrl.addEventListener("change", checkIfUserWantsItViaUrlOrFile);
+checkIfUserWantsItViaUrlOrFile();
+
+urlInput.addEventListener("pointerdown", () => {
+  if (urlInput.value) {
+    urlInput.value = "";
+    checker.textContent = "";
+  }
+});
+
+function createTheImageTheSourceGave(src, useCors = true) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (useCors) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load: ${src}`));
+    img.src = src;
+  });
+}
+async function loadSourceImage() {
+  if (fileOrUrl.value === "file") {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) throw new Error("Choose an image file first.");
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      return await createTheImageTheSourceGave(objectUrl, false);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  const rawUrl = urlInput.value.trim();
+  if (!rawUrl) throw new Error("Paste an image URL first.");
+
+  try {
+    return await createTheImageTheSourceGave(rawUrl, true);
+  } catch {
+    const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(rawUrl)}`;
+    return await createTheImageTheSourceGave(proxied, true);
+  }
+}
+function letteringArt(img, targCol) {
+  const aspect = img.naturalHeight / img.naturalWidth || 1;
+  const portration = img.naturalHeight > img.naturalWidth;
+  const widthy = img.naturalWidth || 1;
+  const heighty = img.naturalHeight || 1;
+  const square = widthy===heighty;
+  const value = square ? .9 : portration ? 1 : 1.5;
+  const rows = Math.max(1, Math.round(targCol * aspect * value));
+
+  const off = document.createElement("canvas");
+  off.width = targCol;
+  off.height = rows;
+  const offCtx = off.getContext("2d");
+  offCtx.drawImage(img, 0, 0, targCol, rows);
+
+  const { data } = offCtx.getImageData(0, 0, targCol, rows);
+  let html = "";
+  let idx = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < targCol; c++) {
+      const i = (r * targCol + c) * 4;
+      const a = data[i + 3] / 255;
+
+      const R = Math.round(data[i] * a);
+      const G = Math.round(data[i + 1] * a);
+      const B = Math.round(data[i + 2] * a);
+
+      const ch = lettering[idx % lettering.length];
+      idx++;
+
+      html += `<span style="color:rgb(${R},${G},${B})">${ch}</span>`;
+    }
+    html += "\n";
+  }
+  fitterino();
+  artshit.innerHTML = html;
+  checker.textContent = "Generated.";
+}
+
+function fitterino(){ //fit window screen so no scroll
+  if(!kiseki||artshit){
+    return;
+  }
+  artshit.style.transform = "scale(1)";
+  const rec = kiseki.getBoundingClientRect();
+  const contW = artshit.scrollWidth;
+  const contH = artshit.scrollHeight;
+  if(!contW||!contH){
+    return;
+  }
+  const scale = Math/min(rec.width/contW, rec.height/contH,1);
+  artshit.style.transform = `scale(${scale})`;
+}
+
+firstInputToMakeTheLetterArt.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  checker.textContent = "Analyzing...";
+
+  try {
+    const img = await loadSourceImage();
+    letteringArt(img, cols);
+  } catch (err) {
+    checker.textContent = err.message || "What picture did you send??";
+  }
+});
+
+    </script>
+</body>
+</html>
